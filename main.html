@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Траты">
+<title>Мои траты</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+/* ===== Переменные оформления ===== */
+:root{
+  --bg:#fff; --card:#f6faf7; --ink:#14201a; --muted:#6b7a71; --line:#e4ece7;
+  --g:#22C55E; --g2:#16A34A; --gsoft:#e8f8ee; --red:#dc2626;
+  --shadow:0 6px 20px rgba(22,163,74,.10);
+  --r:24px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input{font:inherit;color:inherit}
+
+/* ===== Экраны и анимация переходов ===== */
+#app{position:fixed;inset:0;overflow:hidden}
+.screen{position:absolute;inset:0;overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 20px) 20px calc(env(safe-area-inset-bottom,0px) + 28px);
+  background:var(--bg);transform:translateX(100%);opacity:0;pointer-events:none;
+  transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .25s}
+.screen.active{transform:none;opacity:1;pointer-events:auto}
+.screen.left{transform:translateX(-30%);opacity:0}
+.wrap{max-width:520px;margin:0 auto}
+
+/* ===== Шапка ===== */
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;min-height:44px}
+.top h1{font-size:26px;margin:0;letter-spacing:-.02em}
+.icon-btn{width:44px;height:44px;border-radius:14px;background:var(--card);display:grid;place-items:center;font-size:20px}
+
+/* ===== Главный экран ===== */
+.hello{color:var(--muted);margin:0 0 4px;font-size:15px}
+.big-card{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:22px;margin-bottom:14px;
+  border-radius:var(--r);background:var(--card);box-shadow:var(--shadow);transition:transform .15s}
+.big-card:active{transform:scale(.98)}
+.big-card .ic{width:56px;height:56px;border-radius:18px;background:var(--gsoft);display:grid;place-items:center;font-size:28px;flex:none}
+.big-card .tt{font-size:16px;color:var(--muted)}
+.big-card .sum{font-size:28px;font-weight:700;letter-spacing:-.02em;margin-top:2px}
+.big-card.add{background:var(--g);color:#fff;box-shadow:0 10px 24px rgba(34,197,94,.35)}
+.big-card.add .ic{background:rgba(255,255,255,.22)}
+.big-card.add .tt{color:#fff;font-size:20px;font-weight:700}
+
+/* ===== Форма траты ===== */
+.amount-box{text-align:center;padding:26px 0 18px}
+.amount-box input{width:100%;border:0;outline:0;text-align:center;font-size:54px;font-weight:700;letter-spacing:-.03em;background:none;color:var(--ink)}
+.amount-box input::placeholder{color:#c3d1c9}
+.amount-box .cur{color:var(--g2);font-weight:600}
+.label{font-size:14px;color:var(--muted);margin:18px 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{display:flex;align-items:center;gap:8px;padding:12px 16px;border-radius:999px;background:var(--card);border:2px solid transparent;font-size:15px;transition:all .15s}
+.chip.sel{background:var(--gsoft);border-color:var(--g);color:var(--g2);font-weight:600}
+.field{width:100%;padding:16px;border-radius:16px;border:2px solid var(--line);outline:0;background:#fff;font-size:16px}
+.field:focus{border-color:var(--g)}
+.save{display:block;width:100%;margin-top:26px;padding:18px;border-radius:20px;background:var(--g2);color:#fff;font-size:18px;font-weight:700;
+  box-shadow:0 10px 24px rgba(22,163,74,.3);transition:transform .15s}
+.save:active{transform:scale(.98)}
+.err{color:var(--red);font-size:14px;min-height:20px;margin-top:10px;text-align:center}
+
+/* ===== Статистика ===== */
+.total{font-size:44px;font-weight:700;letter-spacing:-.03em;margin:0}
+.sub{color:var(--muted);margin:2px 0 18px}
+.panel{background:var(--card);border-radius:var(--r);padding:18px;margin-bottom:16px}
+.panel h3{margin:0 0 14px;font-size:16px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:96px}
+.bars .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:6px;font-size:11px;color:var(--muted)}
+.bars .b{width:100%;min-height:3px;border-radius:6px;background:var(--g);transition:height .4s}
+.cat-row{margin-bottom:14px}
+.cat-head{display:flex;justify-content:space-between;font-size:15px;margin-bottom:6px}
+.track{height:10px;background:#fff;border-radius:99px;overflow:hidden}
+.fill{height:100%;background:linear-gradient(90deg,var(--g),var(--g2));border-radius:99px;transition:width .5s}
+.item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}
+.item .e{width:42px;height:42px;border-radius:14px;background:var(--gsoft);display:grid;place-items:center;font-size:20px;flex:none}
+.item .m{flex:1;min-width:0}
+.item .n{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .d{font-size:13px;color:var(--muted)}
+.item .a{font-weight:700}
+.del{width:36px;height:36px;border-radius:12px;color:var(--muted);font-size:16px}
+.del:active{background:#fee2e2;color:var(--red)}
+.empty{text-align:center;color:var(--muted);padding:26px 0}
+
+
+/* ===== Таблица как в Excel ===== */
+.tbl-wrap{overflow-x:auto;margin:0 -6px;padding:0 6px;border-radius:12px}
+.tbl{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums;background:#fff;border:1px solid var(--line)}
+.tbl th,.tbl td{border:1px solid var(--line);padding:9px 10px;text-align:right;white-space:nowrap}
+.tbl th{background:var(--gsoft);color:var(--g2);font-weight:600}
+.tbl th:first-child,.tbl td:first-child{text-align:left;position:sticky;left:0;background:#fff;font-weight:600;z-index:1}
+.tbl th:first-child{background:var(--gsoft)}
+.tbl tbody tr:nth-child(even) td{background:#fafcfb}
+.tbl tbody tr:nth-child(even) td:first-child{background:#fafcfb}
+.tbl tr.now td{background:#f0fdf4;color:var(--g2)}
+.tbl tfoot td{background:var(--gsoft)!important;font-weight:700;border-top:2px solid var(--g)}
+
+/* ===== Настройки ===== */
+.row-btn{display:block;width:100%;padding:16px;margin-bottom:10px;border-radius:16px;background:var(--card);text-align:left;font-size:16px}
+
+
+/* ===== Выезжающая панель добавления ===== */
+#sheetBg{position:fixed;inset:0;background:rgba(20,32,26,.4);opacity:0;pointer-events:none;transition:opacity .25s;z-index:19}
+#sheetBg.open{opacity:1;pointer-events:auto}
+#sheet{position:fixed;left:50%;bottom:0;width:100%;max-width:520px;max-height:94vh;overflow-y:auto;z-index:20;background:#fff;
+  border-radius:28px 28px 0 0;padding:10px 20px calc(env(safe-area-inset-bottom,0px) + 20px);box-shadow:0 -10px 40px rgba(0,0,0,.15);
+  transform:translate(-50%,105%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+#sheet.open{transform:translate(-50%,0)}
+.grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 6px}
+#sheet .amount-box{padding:10px 0 14px}
+#sheet .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#sheet .chip{border-radius:16px;padding:14px;font-size:14px}
+#more{margin-top:14px}
+#more summary{color:var(--g2);font-size:15px;cursor:pointer;padding:6px 0}
+#sheet .save{margin-top:14px}
+.fab{position:fixed;right:20px;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);width:64px;height:64px;border-radius:22px;background:var(--g);
+  color:#fff;font-size:34px;line-height:1;box-shadow:0 10px 24px rgba(34,197,94,.4);z-index:8}
+.fab[hidden]{display:none}
+.fab:active{transform:scale(.94)}
+
+/* ===== Тост ===== */
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 30px);transform:translate(-50%,30px);opacity:0;
+  background:var(--ink);color:#fff;padding:14px 22px;border-radius:999px;font-size:15px;transition:all .3s;z-index:10;pointer-events:none}
+#toast.show{transform:translate(-50%,0);opacity:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Главный экран -->
+  <section class="screen active" id="home"><div class="wrap">
+    <div class="top"><div><p class="hello" id="today"></p><h1>Мои траты</h1></div>
+      <button class="icon-btn" data-go="settings" aria-label="Настройки">⚙️</button></div>
+    <button class="big-card" data-go="day"><span class="ic">☀️</span><span><div class="tt">Потрачено за день</div><div class="sum" id="sumDay">0</div></span></button>
+    <button class="big-card" data-go="week"><span class="ic">📅</span><span><div class="tt">Потрачено за неделю</div><div class="sum" id="sumWeek">0</div></span></button>
+    <button class="big-card" data-go="month"><span class="ic">🗓️</span><span><div class="tt">Потрачено за месяц</div><div class="sum" id="sumMonth">0</div></span></button>
+    <button class="big-card add" data-go="add"><span class="ic">➕</span><span><div class="tt">Записать трату</div></span></button>
+  </div></section>
+
+  <!-- Статистика (неделя / месяц) -->
+  <section class="screen" id="stats"><div class="wrap">
+    <div class="top"><button class="icon-btn" data-back aria-label="Назад">←</button><h1 id="stTitle"></h1><span style="width:44px"></span></div>
+    <p class="total" id="stTotal"></p><p class="sub" id="stSub"></p>
+    <div class="panel" id="barsPanel"><h3>По дням</h3><div class="bars" id="stBars"></div></div>
+    <div class="panel"><h3 id="tblTitle">Таблица</h3><div class="tbl-wrap" id="stTable"></div></div>
+    <div class="panel"><h3>По категориям</h3><div id="stCats"></div></div>
+    <div class="panel"><h3>Все траты</h3><div id="stList"></div></div>
+  </div></section>
+
+  <!-- Настройки -->
+  <section class="screen" id="settings"><div class="wrap">
+    <div class="top"><button class="icon-btn" data-back aria-label="Назад">←</button><h1>Настройки</h1><span style="width:44px"></span></div>
+    <div class="label">Символ валюты</div><input class="field" id="cur" maxlength="4" style="margin-bottom:18px">
+    <button class="row-btn" id="exp">⬇️ Скачать данные (JSON)</button>
+    <button class="row-btn" id="imp">⬆️ Загрузить данные из файла</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </div></section>
+</div>
+<button class="fab" id="fab" data-go="add" aria-label="Записать трату" hidden>＋</button>
+<div id="sheetBg"></div>
+<div id="sheet" role="dialog" aria-label="Новая трата">
+  <div class="grab"></div>
+  <div class="amount-box"><input id="amount" type="text" inputmode="decimal" placeholder="0" autocomplete="off" aria-label="Сумма"></div>
+  <div class="chips" id="chips"></div>
+  <details id="more"><summary>Заметка и дата</summary>
+    <input class="field" id="note" placeholder="Что купили?" maxlength="80" style="margin:10px 0">
+    <input class="field" id="date" type="date">
+  </details>
+  <div class="err" id="err"></div>
+  <button class="save" id="saveBtn">Сохранить</button>
+</div>
+<div id="toast"></div>
+
+<script>
+/* ===== Категории ===== */
+const CATS=[
+  {id:'food',e:'🍔',n:'Еда'},
+  {id:'taxi',e:'🚕',n:'Такси / транспорт'},
+  {id:'bike',e:'🚲',n:'Велосипед / самокат'},
+  {id:'pdd', e:'🍜',n:'Пиндуодуо'},
+  {id:'rent',e:'🏠',n:'Аренда жилья'},
+  {id:'shop',e:'🛒',n:'Покупки / маркетплейсы'},
+  {id:'cafe',e:'☕',n:'Кафе / развлечения'},
+  {id:'other',e:'📦',n:'Другое'}
+];
+const cat=id=>CATS.find(c=>c.id===id)||CATS[7];
+const $=s=>document.querySelector(s);
+
+/* ===== Хранилище (localStorage) ===== */
+let expenses=[],currency='¥';
+function load(){
+  try{expenses=JSON.parse(localStorage.getItem('fin.expenses'))||[]}catch(e){expenses=[]}
+  currency=localStorage.getItem('fin.cur')||'¥';
+}
+function save(){
+  try{localStorage.setItem('fin.expenses',JSON.stringify(expenses));localStorage.setItem('fin.cur',currency)}
+  catch(e){toast('Не удалось сохранить: память заполнена')}
+}
+
+/* ===== Вспомогательные функции ===== */
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const money=n=>(Math.round(n*100)/100).toLocaleString('ru-RU')+' '+currency;
+const fmtDate=s=>parse(s).toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
+function esc(t){const d=document.createElement('div');d.textContent=t;return d.innerHTML}
+
+/* Диапазоны: неделя = последние 7 дней, месяц = текущий календарный */
+function range(kind){
+  const now=new Date(),end=iso(now);
+  if(kind==='day')return[end,end];
+  if(kind==='week'){const s=new Date(now);s.setDate(s.getDate()-6);return[iso(s),end]}
+  return[`${now.getFullYear()}-${pad(now.getMonth()+1)}-01`,end];
+}
+function inRange(kind){const[a,b]=range(kind);return expenses.filter(x=>x.date>=a&&x.date<=b)}
+const sum=l=>l.reduce((s,x)=>s+x.amount,0);
+
+/* ===== Навигация ===== */
+const stack=['home'];
+function show(id){
+  const cur=stack[stack.length-1];
+  if(cur===id)return;
+  $('#'+cur).classList.remove('active');$('#'+cur).classList.add('left');
+  const el=$('#'+id);el.classList.remove('left');el.classList.add('active');el.scrollTop=0;
+  stack.push(id);updFab();
+}
+function back(){
+  if(stack.length<2)return;
+  const cur=stack.pop(),prev=stack[stack.length-1];
+  $('#'+cur).classList.remove('active','left');
+  $('#'+prev).classList.remove('left');$('#'+prev).classList.add('active');
+  updFab();
+  if(prev==='home')renderHome();
+  if(prev==='stats')renderStats(statKind);
+}
+function updFab(){$('#fab').hidden=stack[stack.length-1]!=='stats'}
+function go(id){
+  if(id==='add'){openAdd();return}
+  if(id==='day'||id==='week'||id==='month'){statKind=id;renderStats(id);id='stats'}
+  if(id==='settings')$('#cur').value=currency;
+  show(id);
+}
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]');if(g)return go(g.dataset.go);
+  if(e.target.closest('[data-back]'))back();
+});
+window.addEventListener('popstate',()=>{});
+
+/* ===== Главный экран ===== */
+function renderHome(){
+  $('#today').textContent=new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+  $('#sumDay').textContent=money(sum(inRange('day')));
+  $('#sumWeek').textContent=money(sum(inRange('week')));
+  $('#sumMonth').textContent=money(sum(inRange('month')));
+}
+
+/* ===== Панель «Записать трату» ===== */
+let selCat=null;
+function openAdd(){
+  selCat=null;
+  $('#amount').value='';$('#note').value='';$('#date').value=iso(new Date());$('#err').textContent='';$('#more').open=false;
+  $('#chips').innerHTML=CATS.map(c=>`<button class="chip" data-c="${c.id}"><span>${c.e}</span>${c.n}</button>`).join('');
+  $('#sheet').classList.add('open');$('#sheetBg').classList.add('open');
+  $('#amount').focus();
+}
+function closeAdd(){$('#sheet').classList.remove('open');$('#sheetBg').classList.remove('open');document.activeElement&&document.activeElement.blur()}
+$('#sheetBg').addEventListener('click',closeAdd);
+$('#chips').addEventListener('click',e=>{
+  const b=e.target.closest('.chip');if(!b)return;
+  selCat=b.dataset.c;
+  document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('sel',c===b));
+  $('#err').textContent='';
+});
+function saveExpense(){
+  const amount=parseFloat($('#amount').value.replace(',','.').replace(/\s/g,''));
+  if(!(amount>0)){$('#err').textContent='Введите сумму больше нуля';$('#amount').focus();return}
+  if(!selCat){$('#err').textContent='Выберите категорию';return}
+  const date=$('#date').value||iso(new Date());
+  expenses.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),amount,category:selCat,note:$('#note').value.trim(),date});
+  save();closeAdd();renderHome();
+  if(stack[stack.length-1]==='stats')renderStats(statKind);
+  toast('Трата сохранена');
+}
+$('#saveBtn').addEventListener('click',saveExpense);
+// Enter — сохранить, Esc — закрыть
+$('#sheet').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveExpense()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAdd()});
+
+/* ===== Статистика ===== */
+let statKind='week';
+function renderStats(kind){
+  const list=inRange(kind).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
+  const total=sum(list),[a,b]=range(kind);
+  $('#stTitle').textContent=kind==='day'?'За день':kind==='week'?'За неделю':'За месяц';
+  $('#barsPanel').style.display=kind==='day'?'none':'';
+  $('#stTotal').textContent=money(total);
+  $('#stSub').textContent=`${fmtDate(a)} — ${fmtDate(b)} · записей: ${list.length}`;
+
+  // Мини-график по дням
+  const days=[];
+  for(let d=parse(a);iso(d)<=b;d.setDate(d.getDate()+1))days.push(iso(d));
+  const by={};list.forEach(x=>by[x.date]=(by[x.date]||0)+x.amount);
+  const max=Math.max(1,...days.map(d=>by[d]||0));
+  $('#stBars').innerHTML=days.map(d=>{
+    const lab=kind==='week'?parse(d).toLocaleDateString('ru-RU',{weekday:'short'}):(parse(d).getDate()%5===1?parse(d).getDate():'');
+    return`<div class="col"><div class="b" style="height:${(by[d]||0)/max*100}%"></div><span>${lab}</span></div>`}).join('');
+
+  // Разбивка по категориям
+  const cs={};list.forEach(x=>cs[x.category]=(cs[x.category]||0)+x.amount);
+  const rows=Object.entries(cs).sort((x,y)=>y[1]-x[1]);
+  $('#stCats').innerHTML=rows.length?rows.map(([id,v])=>{
+    const p=Math.round(v/total*100),c=cat(id);
+    return`<div class="cat-row"><div class="cat-head"><span>${c.e} ${c.n}</span><b>${money(v)} · ${p}%</b></div><div class="track"><div class="fill" style="width:${p}%"></div></div></div>`}).join('')
+    :'<div class="empty">Пока нет трат</div>';
+
+  // Таблица в стиле Excel
+  const n2=v=>v?(Math.round(v*100)/100).toLocaleString('ru-RU'):'';
+  const tb=$('#stTable');
+  if(!list.length){$('#tblTitle').textContent=kind==='day'?'Таблица по категориям':'Таблица по дням';tb.innerHTML='<div class="empty">Пока нет трат</div>'}
+  else if(kind==='day'){
+    $('#tblTitle').textContent='Таблица по категориям';
+    const cnt={};list.forEach(x=>cnt[x.category]=(cnt[x.category]||0)+1);
+    tb.innerHTML='<table class="tbl"><thead><tr><th>Категория</th><th>Шт.</th><th>Сумма, '+esc(currency)+'</th></tr></thead><tbody>'+
+      rows.map(([id,v])=>`<tr><td>${cat(id).e} ${cat(id).n}</td><td>${cnt[id]}</td><td>${n2(v)}</td></tr>`).join('')+
+      `</tbody><tfoot><tr><td>Всего</td><td>${list.length}</td><td>${n2(total)}</td></tr></tfoot></table>`;
+  }else{
+    $('#tblTitle').textContent='Таблица по дням, '+currency;
+    const pc={};list.forEach(x=>{(pc[x.date]=pc[x.date]||{})[x.category]=(pc[x.date][x.category]||0)+x.amount});
+    const used=CATS.filter(c=>cs[c.id]),today=iso(new Date());
+    tb.innerHTML='<table class="tbl"><thead><tr><th>День</th>'+used.map(c=>`<th title="${c.n}">${c.e}</th>`).join('')+'<th>Итого</th></tr></thead><tbody>'+
+      days.slice().reverse().map(d=>`<tr${d===today?' class="now"':''}><td>${parse(d).toLocaleDateString('ru-RU',{weekday:'short',day:'numeric'})}</td>`+
+        used.map(c=>`<td>${n2((pc[d]||{})[c.id])}</td>`).join('')+`<td>${n2(by[d])}</td></tr>`).join('')+
+      '</tbody><tfoot><tr><td>Всего</td>'+used.map(c=>`<td>${n2(cs[c.id])}</td>`).join('')+`<td>${n2(total)}</td></tr></tfoot></table>`;
+  }
+
+  // Список трат
+  $('#stList').innerHTML=list.length?list.map(x=>{const c=cat(x.category);
+    return`<div class="item"><div class="e">${c.e}</div><div class="m"><div class="n">${esc(x.note||c.n)}</div><div class="d">${fmtDate(x.date)} · ${c.n}</div></div><div class="a">${money(x.amount)}</div><button class="del" data-del="${x.id}" aria-label="Удалить">✕</button></div>`}).join('')
+    :'<div class="empty">Нажмите «Записать трату» на главном экране</div>';
+}
+$('#stList').addEventListener('click',e=>{
+  const b=e.target.closest('[data-del]');if(!b)return;
+  if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Удалить?';b.style.width='auto';b.style.padding='0 10px';b.style.color='#dc2626';
+    setTimeout(()=>renderStats(statKind),2500);return}
+  expenses=expenses.filter(x=>x.id!==b.dataset.del);save();renderStats(statKind);toast('Запись удалена');
+});
+
+/* ===== Настройки: валюта, экспорт, импорт ===== */
+$('#cur').addEventListener('input',e=>{currency=e.target.value||'¥';save()});
+$('#exp').addEventListener('click',()=>{
+  const blob=new Blob([JSON.stringify({expenses,currency},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`trati-${iso(new Date())}.json`;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+});
+$('#imp').addEventListener('click',()=>$('#file').click());
+$('#file').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{try{
+    const d=JSON.parse(r.result),arr=Array.isArray(d)?d:d.expenses;
+    if(!Array.isArray(arr))throw 0;
+    const ids=new Set(expenses.map(x=>x.id));let n=0;
+    arr.forEach(x=>{if(x&&x.amount>0&&x.date&&!ids.has(x.id)){expenses.push({id:x.id||Date.now().toString(36)+n,amount:+x.amount,category:x.category||'other',note:x.note||'',date:x.date});n++}});
+    save();renderHome();toast(`Добавлено записей: ${n}`);
+  }catch(_){toast('Не удалось прочитать файл')}};
+  r.readAsText(f);e.target.value='';
+});
+
+/* ===== Тост ===== */
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200)}
+
+/* ===== Запуск + офлайн-режим ===== */
+load();renderHome();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
